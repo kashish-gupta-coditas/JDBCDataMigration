@@ -1,9 +1,7 @@
 package dao;
-import model.Student;
 
 import java.sql.*;
 import java.util.Random;
-
 
 public class StudentDAO {
 
@@ -16,7 +14,7 @@ public class StudentDAO {
                     studentId INT PRIMARY KEY,
                     name VARCHAR(100),
                     age INT,
-                    city varchar(50)
+                    city VARCHAR(50)
                 )
                 """;
 
@@ -25,7 +23,7 @@ public class StudentDAO {
                     studentId INT PRIMARY KEY,
                     name VARCHAR(100),
                     age INT,
-                    city varchar(50)
+                    city VARCHAR(50)
                 )
                 """;
 
@@ -53,6 +51,60 @@ public class StudentDAO {
         return 0;
     }
 
+    // Insert single student (for menu)
+    public void insertStudent(Connection conn,int id,String name,int age,String city) throws SQLException {
+
+        String sql = "INSERT INTO student_source VALUES(?,?,?,?)";
+
+        PreparedStatement pstmt = conn.prepareStatement(sql);
+
+        pstmt.setInt(1,id);
+        pstmt.setString(2,name);
+        pstmt.setInt(3,age);
+        pstmt.setString(4,city);
+
+        pstmt.executeUpdate();
+
+        System.out.println("Student inserted successfully.");
+    }
+
+    // Update student
+    public void updateStudent(Connection conn,int id,String name,int age,String city) throws SQLException {
+
+        String sql = "UPDATE student_source SET name=?,age=?,city=? WHERE studentId=?";
+
+        PreparedStatement pstmt = conn.prepareStatement(sql);
+
+        pstmt.setString(1,name);
+        pstmt.setInt(2,age);
+        pstmt.setString(3,city);
+        pstmt.setInt(4,id);
+
+        int rows = pstmt.executeUpdate();
+
+        if(rows>0)
+            System.out.println("Student updated successfully.");
+        else
+            System.out.println("Student not found.");
+    }
+
+    // Delete student
+    public void deleteStudent(Connection conn,int id) throws SQLException {
+
+        String sql = "DELETE FROM student_source WHERE studentId=?";
+
+        PreparedStatement pstmt = conn.prepareStatement(sql);
+
+        pstmt.setInt(1,id);
+
+        int rows = pstmt.executeUpdate();
+
+        if(rows>0)
+            System.out.println("Student deleted successfully.");
+        else
+            System.out.println("Student not found.");
+    }
+
     public void insertStudents(Connection conn, int count) throws SQLException {
 
         int existingRecords = countStudents(conn);
@@ -62,8 +114,7 @@ public class StudentDAO {
             return;
         }
 
-        String address =  randomCity();
-        String sql = "INSERT INTO student_source (studentId,name,age,city) VALUES (?,?,?,?)";
+        String sql = "INSERT INTO student_source VALUES (?,?,?,?)";
 
         PreparedStatement pstmt = conn.prepareStatement(sql);
 
@@ -72,11 +123,11 @@ public class StudentDAO {
             pstmt.setInt(1, i);
             pstmt.setString(2, "Student_" + i);
             pstmt.setInt(3, 18 + (i % 5));
-            pstmt.setString(4,randomCity());
+            pstmt.setString(4, randomCity());
 
             pstmt.addBatch();
 
-            if (i % 500 == 0) {
+            if (i % 1000 == 0) {
                 pstmt.executeBatch();
             }
         }
@@ -85,18 +136,18 @@ public class StudentDAO {
 
         System.out.println(count + " records inserted successfully");
     }
+
     public void fullSyncToBackup(Connection conn) throws SQLException {
 
-        // Step 1: Upsert (insert/update)
         String selectSQL = "SELECT * FROM student_source";
+
         String upsertSQL = """
-            INSERT INTO student_backup (studentId, name, age,city)
-            VALUES (?, ?, ?,?)
+            INSERT INTO student_backup (studentId, name, age, city)
+            VALUES (?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
             name = VALUES(name),
             age = VALUES(age),
-                      city = VALUES(city)
-           
+            city = VALUES(city)
             """;
 
         Statement selectStmt = conn.createStatement();
@@ -107,10 +158,11 @@ public class StudentDAO {
         int count = 0;
 
         while (rs.next()) {
+
             upsertStmt.setInt(1, rs.getInt("studentId"));
             upsertStmt.setString(2, rs.getString("name"));
             upsertStmt.setInt(3, rs.getInt("age"));
-            upsertStmt.setString(4,"city");
+            upsertStmt.setString(4, rs.getString("city"));
 
             upsertStmt.addBatch();
             count++;
@@ -121,9 +173,9 @@ public class StudentDAO {
         }
 
         upsertStmt.executeBatch();
+
         System.out.println(count + " records inserted/updated successfully");
 
-        // Step 2: Delete removed records (handles empty source)
         String deleteSQL = """
             DELETE b FROM student_backup b
             LEFT JOIN student_source s ON b.studentId = s.studentId
@@ -131,19 +183,9 @@ public class StudentDAO {
             """;
 
         Statement deleteStmt = conn.createStatement();
+
         int deleted = deleteStmt.executeUpdate(deleteSQL);
-        System.out.println(deleted + " records deleted from backup (if any)");
 
-        String updateSQL = """
-            DELETE b FROM student_backup b
-            LEFT JOIN student_source s ON b.studentId = s.studentId
-            WHERE s.studentId IS NULL
-            """;
-
-        Statement updateStmt = conn.createStatement();
-        int update = updateStmt.executeUpdate(updateSQL);
-        System.out.println(update + " records updated from backup (if any)");
-
+        System.out.println(deleted + " records deleted from backup");
     }
-
 }

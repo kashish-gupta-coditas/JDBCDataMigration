@@ -1,40 +1,73 @@
 package service;
 
 import dao.StudentDAO;
-
 import java.sql.Connection;
-import java.util.Scanner;
 
 public class MigrationService {
 
     private final StudentDAO studentDAO = new StudentDAO();
 
-    // Called ONLY to insert initial data
     public void insertInitialData(Connection conn) {
-        try {
-            // Ensure tables exist
-            studentDAO.createTables(conn);
 
-            // Insert 10,000 records (skips if already exist)
-            studentDAO.insertStudents(conn, 10000);
+        try {
+            studentDAO.createTables(conn);
+            studentDAO.insertStudents(conn,10000);
 
         } catch (Exception e) {
-            System.out.println("Error inserting initial data: " + e.getMessage());
+            System.out.println("Error inserting initial data: "+e.getMessage());
         }
     }
 
-    // Migration: only sync backup with source, no inserts
+    public void insertStudent(Connection conn,int id,String name,int age,String city){
+
+        try{
+            studentDAO.insertStudent(conn,id,name,age,city);
+        }
+        catch(Exception e){
+            System.out.println("Insert error : "+e.getMessage());
+        }
+    }
+
+    public void updateStudent(Connection conn,int id,String name,int age,String city){
+
+        try{
+            studentDAO.updateStudent(conn,id,name,age,city);
+        }
+        catch(Exception e){
+            System.out.println("Update error : "+e.getMessage());
+        }
+    }
+
+    public void deleteStudent(Connection conn,int id){
+
+        try{
+            studentDAO.deleteStudent(conn,id);
+        }
+        catch(Exception e){
+            System.out.println("Delete error : "+e.getMessage());
+        }
+    }
+
     public void migrate(Connection conn) {
+
         try {
-            conn.setAutoCommit(false);   // Start transaction
+
+            conn.setAutoCommit(false);
 
             studentDAO.fullSyncToBackup(conn);
 
             conn.commit();
+
             System.out.println("Migration completed successfully.");
 
         } catch (Exception e) {
-            try { conn.rollback(); } catch (Exception ex) { /* ignore */ }
+
+            try {
+                conn.rollback();
+            } catch (Exception ex) {
+                System.out.println("Transaction incomplete");
+            }
+
             System.out.println("Error occurred: " + e.getMessage());
         }
     }
